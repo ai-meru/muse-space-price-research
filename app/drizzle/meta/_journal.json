@@ -1,0 +1,125 @@
+{
+  "version": "7",
+  "dialect": "sqlite",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "6",
+      "when": 1795180859679,
+      "tag": "0001_initial",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1795180859679,
+      "tag": "0002_create_price_research_tables",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1795181376350,
+      "tag": "0003_add_watch_interval_and_notifications",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1795181526446,
+      "tag": "0004_watch_interval_in_minutes",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1795181928159,
+      "tag": "0005_add_page_watches_for_stock_detection",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1795182853775,
+      "tag": "0006_auto_focus_diff_screenshot_and_drop_thresholds",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1795184929050,
+      "tag": "0007_add_product_identifiers_jan_model_manufacturer_codes",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1795189964666,
+      "tag": "0008_add_new_used_conditions_and_kakaku_price_import",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1795191100390,
+      "tag": "0009_add_per_condition_price_history",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1795191528316,
+      "tag": "0010_add_marketplace_fixed_price_search",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1795214875776,
+      "tag": "0011_fix_yahoo_search_source_wording_in_findings",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "6",
+      "when": 1795214946983,
+      "tag": "0012_unify_yahoo_source_wording_to_search_discrimination",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1795218630238,
+      "tag": "0013_simplify_product_status_to_active_archived",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "6",
+      "when": 1795227193727,
+      "tag": "0014_add_auction_bid_condition_and_end_times",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "6",
+      "when": 1795228262109,
+      "tag": "0015_add_marketplace_origin_flag_and_reclassify_fixed_listings",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "6",
+      "when": 1795233515504,
+      "tag": "0016_bid_as_attribute_not_condition",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "6",
+      "when": 1795235643333,
+      "tag": "0017_abolish_marketplace_unknown_condition_default_to_used",
+      "breakpoints": true
+    }
+  ]
+}
