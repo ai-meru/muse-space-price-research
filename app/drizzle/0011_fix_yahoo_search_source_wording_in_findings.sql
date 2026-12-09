@@ -1,0 +1,1 @@
+UPDATE `findings` SET `points_note` = REPLACE(REPLACE(REPLACE(REPLACE(`points_note`, 'Yahoo!フリマの個別検索で取得', 'Yahoo統合検索で取得（ヤフオク検索ページを直接取得し、Yahoo!フリマ出品として振り分け）'), 'ヤフオクの個別検索で取得（即決価格）', 'Yahoo統合検索で取得（ヤフオク検索ページを直接取得：ヤフオク出品・即決価格）'), 'Yahoo個別検索', 'Yahoo統合検索'), 'ヤフオクの検索で取得', 'Yahoo統合検索で取得（ヤフオク検索ページを直接取得）') WHERE `points_note` LIKE '%個別検索%' OR `points_note` LIKE '%ヤフオクの検索で取得%';
