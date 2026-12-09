@@ -1,0 +1,15 @@
+{
+  "entry": "client/dist/index.html",
+  "managedCronJobs": [
+    {
+      "action": "dailyrefresh",
+      "description": "10分ごとに実行し、監視間隔が到来した価格監視商品の再調査と、指定URLの入荷・ページ変化監視チェックを行い、通知条件を判定する",
+      "id": "price-research-frequent-check",
+      "schedule": "interval:10m"
+    }
+  ],
+  "name": "価格調査",
+  "platformVersion": 29,
+  "runtime": "typescript",
+  "slug": "jia-ge-diao-cha-supesu"
+}
