@@ -20,7 +20,7 @@ source_space: jia-ge-diao-cha-supesu (価格調査、platformVersion 29, runtime
 
 ## 導入方法 (方法A: ビルダーによるソース取り込み)
 1. このリポジトリ (または ZIP) を任意の作業ディレクトリに取得する。
-2. `manifest.json` を確認し、`app/` 内で SHA256SUMS.txt と照合する。
+2. `manifest.json` を確認し、SHA256SUMS.txt があるフォルダで `sha256sum -c SHA256SUMS.txt` を実行して照合する。
 3. スペース作成ツール (fullstack) で新規スペースを作成し、作成依頼文に次を含める:
    - 取得した `app/` のパスを指定し、そのソースコードを使用して作成すること
    - 新しい実装を生成せず、既存のソースコードをそのまま取り込むこと
