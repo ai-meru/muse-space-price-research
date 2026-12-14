@@ -120,6 +120,13 @@
       "when": 1795235643333,
       "tag": "0017_abolish_marketplace_unknown_condition_default_to_used",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "6",
+      "when": 1797081474026,
+      "tag": "0018_add_app_settings_for_user_timezone",
+      "breakpoints": true
     }
   ]
 }

@@ -175,6 +175,17 @@ export const pageWatchChecks = sqliteTable("page_watch_checks", {
     .$defaultFn(() => new Date()),
 });
 
+// スペース全体の設定（キー・バリュー）。現在は利用者のタイムゾーン（IANA名、
+// キー "user_timezone"）だけを保存する。未保存の場合はサーバー側で実行環境の
+// タイムゾーンにフォールバックする（actions.ts の environmentTimeZone を参照）。
+export const appSettings = sqliteTable("app_settings", {
+  key: text("key").primaryKey(),
+  value: text("value").notNull(),
+  updatedAt: integer("updated_at", { mode: "timestamp_ms" })
+    .notNull()
+    .$defaultFn(() => new Date()),
+});
+
 export const priceHistory = sqliteTable("price_history", {
   id: integer("id").primaryKey({ autoIncrement: true }),
   productId: integer("product_id")

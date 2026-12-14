@@ -30,6 +30,7 @@
   --dim: #5b6575;
   --border: #d9dde3;
   --accent: #d9481f;
+  --on-accent: #140a06;
   --accent-soft: #fdeee9;
   --teal: #0f766e;
   --teal-soft: #e6f4f1;
@@ -50,6 +51,7 @@
     --dim: #9aa5b5;
     --border: #2e3746;
     --accent: #ff6b3d;
+    --on-accent: #140a06;
     --accent-soft: #3a2119;
     --teal: #2dd4bf;
     --teal-soft: #12302c;

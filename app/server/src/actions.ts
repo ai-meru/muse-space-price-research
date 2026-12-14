@@ -373,10 +373,56 @@ async function fetchKakakuHtml(url: string): Promise<string> {
   }
 }
 
-function todayKey(d = new Date()): string {
-  // Asia/Tokyo date key
+// ---------- 利用者のタイムゾーン ----------
+// 日付境界（価格推移の日次スナップショットの「今日」）は、利用者のタイムゾーンで
+// 決める。タイムゾーンはスペース内の設定（app_settings の "user_timezone"、
+// IANA名）に保存し、setUserTimezone アクションで設定・変更する。
+// 設定が未保存の場合のフォールバックは、固定のタイムゾーン名ではなく実行環境の
+// タイムゾーン（environmentTimeZone）を使う。環境タイムゾーンが取得できない・
+// 不正な場合の最終手段としてのみ UTC を使う。
+// 運用では保存値を必ず設定する前提で、通常は保存値が使われる。
+export const USER_TIMEZONE_SETTING_KEY = "user_timezone";
+
+export function isValidTimeZone(tz: string): boolean {
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: tz });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// 実行環境のタイムゾーン（IANA名）を返す。取得できない・不正な場合は
+// 最終手段として "UTC" を返す。
+export function environmentTimeZone(): string {
+  try {
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (tz && isValidTimeZone(tz)) return tz;
+  } catch {
+    // 取得に失敗したら UTC に落とす
+  }
+  return "UTC";
+}
+
+// 保存済みの利用者タイムゾーン（IANA名）を返す。未保存・不正値の場合は
+// フォールバックとして実行環境のタイムゾーンを返す。
+async function loadUserTimeZone(ctx: Ctx): Promise<string> {
+  const db = ctx.db<typeof schema>();
+  const rows = await db
+    .select()
+    .from(schema.appSettings)
+    .where(eq(schema.appSettings.key, USER_TIMEZONE_SETTING_KEY));
+  const saved = rows[0]?.value?.trim();
+  if (saved && isValidTimeZone(saved)) return saved;
+  // フォールバック：利用者タイムゾーンが未保存（または不正）の場合だけ
+  // 実行環境のタイムゾーンを使う
+  return environmentTimeZone();
+}
+
+function todayKey(timeZone: string, d = new Date()): string {
+  // 利用者のタイムゾーンでの日付キー（YYYY-MM-DD）
   const fmt = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Tokyo",
+    timeZone,
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
@@ -1232,7 +1278,7 @@ async function snapshotProduct(
   const bestMarketplace = { price: null as number | null, store: null as string | null };
   // 入札価格は推移に記録しない（旧区分の列は過去の記録の互換用に残し、新規は null）
   const bestAuction = { price: null as number | null, store: null as string | null };
-  const dateKey = todayKey();
+  const dateKey = todayKey(await loadUserTimeZone(ctx));
   const existing = await db
     .select()
     .from(schema.priceHistory)
@@ -2765,17 +2811,46 @@ export const Actions = {
       notifications: z.array(notificationShape),
       unreadNotifications: z.number(),
       pageWatches: z.array(pageWatchShape),
+      // 有効な利用者タイムゾーン（IANA名）。クライアントは時刻表示・入力変換を
+      // このタイムゾーン基準で行う。未保存の場合はフォールバック値が入る。
+      userTimezone: z.string(),
     }),
     async handler(ctx) {
       const products = await loadProducts(ctx);
       const notifications = await loadNotifications(ctx);
       const pageWatches = await loadPageWatches(ctx);
+      const userTimezone = await loadUserTimeZone(ctx);
       return {
         products,
         notifications,
         unreadNotifications: notifications.filter((n) => !n.isRead).length,
         pageWatches,
+        userTimezone,
       };
+    },
+  }),
+
+  setUserTimezone: defineAction({
+    description: "利用者のタイムゾーン（IANA名）をスペース内の設定に保存する。日付境界と画面の時刻表示の基準になる。",
+    request: z.object({
+      timezone: z.string().trim().min(1).max(100),
+    }),
+    response: z.object({ ok: z.literal(true), userTimezone: z.string() }),
+    async handler(ctx, args): Promise<{ ok: true; userTimezone: string }> {
+      const tz = args.timezone.trim();
+      if (!isValidTimeZone(tz)) {
+        throw new Error(`タイムゾーン「${tz}」は有効なIANA名ではありません（例：Asia/Tokyo）`);
+      }
+      const db = ctx.db<typeof schema>();
+      await db
+        .insert(schema.appSettings)
+        .values({ key: USER_TIMEZONE_SETTING_KEY, value: tz, updatedAt: new Date() })
+        .onConflictDoUpdate({
+          target: schema.appSettings.key,
+          set: { value: tz, updatedAt: new Date() },
+        });
+      ctx.invalidateQueries();
+      return { ok: true as const, userTimezone: tz };
     },
   }),
 

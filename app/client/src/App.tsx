@@ -97,10 +97,76 @@ function yen(n: number | null | undefined): string {
   if (n == null) return "—";
   return "¥" + n.toLocaleString("ja-JP");
 }
+/* ---- 時刻表示・入力変換の基準タイムゾーン ----
+   サーバーから渡された「保存済みの利用者タイムゾーン」（listProducts の
+   userTimezone）で表示・変換する。App がデータ取得のたびに setSavedTimeZone で
+   設定する。渡されていない場合だけ、従来どおり端末のローカル時刻に
+   フォールバックする。 */
+let savedTimeZone: string | null = null;
+function setSavedTimeZone(tz: string | null | undefined): void {
+  if (tz && tz !== savedTimeZone) {
+    try {
+      new Intl.DateTimeFormat("en-US", { timeZone: tz });
+      savedTimeZone = tz;
+    } catch {
+      savedTimeZone = null;
+    }
+  }
+}
+// 指定タイムゾーンでの年月日時分を数値で取り出す
+function zonedParts(d: Date, timeZone: string): { year: number; month: number; day: number; hour: number; minute: number } {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    year: "numeric",
+    month: "numeric",
+    day: "numeric",
+    hour: "numeric",
+    minute: "numeric",
+    hourCycle: "h23",
+  }).formatToParts(d);
+  const get = (type: string) => Number(parts.find((p) => p.type === type)?.value ?? "0");
+  return { year: get("year"), month: get("month"), day: get("day"), hour: get("hour") % 24, minute: get("minute") };
+}
 function fmtDate(iso: string | null): string {
   if (!iso) return "未チェック";
   const d = new Date(iso);
+  if (savedTimeZone) {
+    try {
+      const p = zonedParts(d, savedTimeZone);
+      return `${p.month}/${p.day} ${String(p.hour).padStart(2, "0")}:${String(p.minute).padStart(2, "0")}`;
+    } catch {
+      // 保存タイムゾーンで変換できない場合は端末ローカル時刻にフォールバック
+    }
+  }
   return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+}
+// 指定タイムゾーンでの「その瞬間のUTCからのずれ」（ミリ秒）。壁時計→UTC変換に使う
+function timeZoneOffsetMs(d: Date, timeZone: string): number {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    year: "numeric",
+    month: "numeric",
+    day: "numeric",
+    hour: "numeric",
+    minute: "numeric",
+    second: "numeric",
+    hourCycle: "h23",
+  }).formatToParts(d);
+  const get = (type: string) => Number(parts.find((p) => p.type === type)?.value ?? "0");
+  const asUtc = Date.UTC(get("year"), get("month") - 1, get("day"), get("hour") % 24, get("minute"), get("second"));
+  return asUtc - Math.floor(d.getTime() / 1000) * 1000;
+}
+// datetime-local の入力値（保存タイムゾーンの壁時計）を ISO 文字列（UTC）に変換する。
+// 保存タイムゾーンが無い場合は従来どおり端末ローカル時刻として解釈する。
+function localInputToIso(value: string): string {
+  if (!savedTimeZone) return new Date(value).toISOString();
+  const m = value.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/);
+  if (!m) return new Date(value).toISOString();
+  const wallAsUtc = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5]));
+  // ずれは変換前後でほぼ変わらないため、2回反復して確定させる
+  let utc = wallAsUtc - timeZoneOffsetMs(new Date(wallAsUtc), savedTimeZone);
+  utc = wallAsUtc - timeZoneOffsetMs(new Date(utc), savedTimeZone);
+  return new Date(utc).toISOString();
 }
 function parseNum(s: string): number | null {
   const t = s.replace(/[,、\s¥円%]/g, "");
@@ -543,12 +609,21 @@ function OfferForm({
   const [isMarketplace, setIsMarketplace] = useState<boolean>(initial ? isMarketplaceOrigin(initial) : prefill ? (prefill.isMarketplace ?? false) : false);
   // 出品形式（定額／入札）。区分ではなく出品ごとの属性で、入札価格は最安の数字に含めない
   const [isBid, setIsBid] = useState<boolean>(initial?.isBid ?? prefill?.isBid ?? false);
-  // 入札出品の終了日時（datetime-local入力用にローカル時刻へ変換）
+  // 入札出品の終了日時（datetime-local入力用に、保存タイムゾーンの壁時計へ変換。
+  // 保存タイムゾーンが無い場合だけ端末のローカル時刻にフォールバック）
   const toLocalInput = (iso: string | null | undefined): string => {
     if (!iso) return "";
     const d = new Date(iso);
     if (!Number.isFinite(d.getTime())) return "";
     const pad = (n: number) => String(n).padStart(2, "0");
+    if (savedTimeZone) {
+      try {
+        const p = zonedParts(d, savedTimeZone);
+        return `${p.year}-${pad(p.month)}-${pad(p.day)}T${pad(p.hour)}:${pad(p.minute)}`;
+      } catch {
+        // 保存タイムゾーンで変換できない場合は端末ローカル時刻にフォールバック
+      }
+    }
     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
   };
   const [endsAt, setEndsAt] = useState(toLocalInput(initial?.endsAt ?? prefill?.endsAt ?? null));
@@ -566,7 +641,7 @@ function OfferForm({
     if (!store.trim()) { setErr("店舗名を入力してください"); return; }
     const p = parseNum(price);
     if (p == null || p < 0) { setErr("本体価格を入力してください"); return; }
-    onSave({ store: store.trim(), price: p, shipping: parseNum(shipping) ?? 0, points: parseNum(points) ?? 0, coupon: parseNum(coupon) ?? 0, url: url.trim(), note: note.trim(), inStock, condition, isMarketplace: isBid ? true : isMarketplace, isBid, endsAt: isBid && endsAt ? new Date(endsAt).toISOString() : null });
+    onSave({ store: store.trim(), price: p, shipping: parseNum(shipping) ?? 0, points: parseNum(points) ?? 0, coupon: parseNum(coupon) ?? 0, url: url.trim(), note: note.trim(), inStock, condition, isMarketplace: isBid ? true : isMarketplace, isBid, endsAt: isBid && endsAt ? localInputToIso(endsAt) : null });
   }
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 sm:p-4" role="dialog" aria-label="店舗価格を追加・編集">
@@ -649,7 +724,7 @@ function OfferForm({
           {(err || error) && <p className="text-sm text-[var(--accent)]">{err || error}</p>}
           <div className="flex gap-2 pt-1">
             <button type="button" onClick={onClose} className="flex-1 rounded-lg border border-[var(--border)] py-2.5 text-sm font-bold">キャンセル</button>
-            <button type="submit" disabled={saving} className="flex-1 rounded-lg bg-[var(--accent)] text-white py-2.5 text-sm font-black disabled:opacity-50">{saving ? "保存中…" : "保存する"}</button>
+            <button type="submit" disabled={saving} className="flex-1 rounded-lg bg-[var(--accent)] text-[var(--on-accent)] py-2.5 text-sm font-black disabled:opacity-50">{saving ? "保存中…" : "保存する"}</button>
           </div>
         </div>
       </form>
@@ -1204,6 +1279,8 @@ export function App() {
   const [showGuide, setShowGuide] = useState(false);
 
   const data = useQuery({ queryKey: ["products"], queryFn: () => api.listProducts({}) });
+  // サーバーから渡された保存タイムゾーンを、時刻表示・入力変換の基準に設定する
+  setSavedTimeZone(data.data?.userTimezone);
   const products: Product[] = data.data?.products ?? [];
   const notifications: Notification[] = data.data?.notifications ?? [];
   const pageWatches: PageWatch[] = data.data?.pageWatches ?? [];
@@ -1490,15 +1567,15 @@ export function App() {
             <section aria-label="検索と絞り込み" className="flex flex-col gap-2 mb-4">
               <div className="flex flex-col sm:flex-row gap-2">
               <input aria-label="商品を検索" className="flex-1 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm" placeholder="商品名・メーカー・メモで検索" value={query} onChange={(e) => setQuery(e.target.value)} />
-              <div className="flex gap-2">
-                <select aria-label="カテゴリで絞り込み" className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2 py-2 text-sm flex-1 sm:flex-none" value={catFilter} onChange={(e) => setCatFilter(e.target.value)}>
+              <div className="flex gap-2 min-w-0">
+                <select aria-label="カテゴリで絞り込み" className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2 py-2 text-sm flex-1 min-w-0 sm:flex-none" value={catFilter} onChange={(e) => setCatFilter(e.target.value)}>
                   {categoriesInUse.map((c) => <option key={c} value={c}>{c === "すべて" ? "全カテゴリ" : c}</option>)}
                 </select>
-                <select aria-label="ステータスで絞り込み" className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2 py-2 text-sm flex-1 sm:flex-none" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+                <select aria-label="ステータスで絞り込み" className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2 py-2 text-sm flex-1 min-w-0 sm:flex-none" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
                   <option value="すべて">全ステータス</option>
                   {Object.entries(STATUS_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
                 </select>
-                <select aria-label="並び替え" className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2 py-2 text-sm flex-1 sm:flex-none" value={sort} onChange={(e) => setSort(e.target.value as typeof sort)}>
+                <select aria-label="並び替え" className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2 py-2 text-sm flex-1 min-w-0 sm:flex-none" value={sort} onChange={(e) => setSort(e.target.value as typeof sort)}>
                   <option value="updated">更新順</option>
                   <option value="bestPrice">{bestSel.conditions.size === 1 ? `${conditionLabel([...bestSel.conditions][0] ?? "new")}最安順` : "最安順（選択区分・新品優先）"}</option>
                   <option value="gap">目標に近い順</option>

@@ -9,7 +9,7 @@
     }
   ],
   "name": "価格調査",
-  "platformVersion": 29,
+  "platformVersion": 33,
   "runtime": "typescript",
   "slug": "jia-ge-diao-cha-supesu"
 }
